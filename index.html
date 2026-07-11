@@ -34,6 +34,7 @@
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .dconv{font-size:11px;color:var(--muted);margin-top:3px;min-height:14px;line-height:1.45}
   .dconv .warn{color:var(--female-b)}
+  .dconv .hint{color:var(--faint)}
   .saveentry{width:100%;justify-content:center;margin-top:10px;padding:8px}
   /* toolbar */
   header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--surface);border-top:3px solid var(--accent);border-bottom:1px solid var(--line);flex:none;flex-wrap:wrap}
@@ -162,7 +163,7 @@ const ERA_BASE = {明治:1867,大正:1911,昭和:1925,平成:1988,令和:2018,M:
 function parseDate(raw){
   if(!raw) return null;
   let s = ("" + raw).replace(/[０-９]/g, c => "0123456789"["０１２３４５６７８９".indexOf(c)]).replace(/元(?=年|$|\s|\.|\/|-)/g,"1");
-  let y=null, rest="";
+  let y=null, m=null, d=null, rest="";
   const em = s.match(/(明治|大正|昭和|平成|令和|[MTSHR])\s*(\d{1,2})/i);
   if(em){
     const key = em[1].length===1 ? em[1].toUpperCase() : em[1];
@@ -170,19 +171,26 @@ function parseDate(raw){
     y = ERA_BASE[key] + parseInt(em[2],10);
     rest = s.slice(em.index + em[0].length);
   } else {
-    const ym = s.match(/(\d{3,4})/);
-    if(!ym) return null;
-    y = parseInt(ym[1],10);
-    rest = s.slice(ym.index + ym[1].length);
+    const d8 = s.match(/(?:^|\D)(\d{8})(?:\D|$)/);   // yyyymmdd
+    const d6 = s.match(/(?:^|\D)(\d{6})(?:\D|$)/);   // yyyymm
+    if(d8){ y=+d8[1].slice(0,4); m=+d8[1].slice(4,6); d=+d8[1].slice(6,8); }
+    else if(d6){ y=+d6[1].slice(0,4); m=+d6[1].slice(4,6); }
+    else {
+      const ym = s.match(/(\d{3,4})/);
+      if(!ym) return null;
+      y = parseInt(ym[1],10);
+      rest = s.slice(ym.index + ym[1].length);
+    }
   }
   if(y<1000 || y>2200) return null;
-  let m=null, d=null;
-  const mm = rest.match(/(\d{1,2})\s*月/), dd = rest.match(/(\d{1,2})\s*日/);
-  if(mm) m = parseInt(mm[1],10);
-  if(dd) d = parseInt(dd[1],10);
   if(m==null){
-    const seps = rest.match(/^\D*(\d{1,2})(?:\D+(\d{1,2}))?/);
-    if(seps){ m = parseInt(seps[1],10); if(seps[2]!=null) d = parseInt(seps[2],10); }
+    const mm = rest.match(/(\d{1,2})\s*月/), dd = rest.match(/(\d{1,2})\s*日/);
+    if(mm) m = parseInt(mm[1],10);
+    if(dd) d = parseInt(dd[1],10);
+    if(m==null){
+      const seps = rest.match(/^\D*(\d{1,2})(?:\D+(\d{1,2}))?/);
+      if(seps){ m = parseInt(seps[1],10); if(seps[2]!=null) d = parseInt(seps[2],10); }
+    }
   }
   if(m!=null && (m<1||m>12)) m=null;
   if(d!=null && (d<1||d>31)) d=null;
@@ -208,9 +216,9 @@ function normalizeDate(raw){
   return info.y + "年" + md;
 }
 function datePreview(raw){
-  if(!raw || !raw.trim()) return "";
+  if(!raw || !raw.trim()) return '<span class="hint">例）19620403 ・ 1962-4-3 ・ 昭和37</span>';
   const info = parseDate(raw);
-  if(!info) return '<span class="warn">自動変換できません（例：1962 ／ 昭和37 ／ 1962-4-3）</span>';
+  if(!info) return '<span class="warn">自動変換できません（例：19620403 ／ 1962-4-3 ／ 昭和37）</span>';
   const wa = seirekiToWa(info.y, info.m, info.d), md = mdStr(info);
   let s = "西暦" + info.y + "年" + md;
   if(wa) s += "　／　" + wa.era + (wa.y===1?"元":wa.y) + "年" + md;
@@ -263,13 +271,13 @@ function renderPanel(){
       </select></div>
     </div>
     <div class="field">
-      <label>生年月日（西暦・和暦どちらでも可）</label>
-      <input data-date="birth" value="${escapeHtml(p.birth)}" placeholder="1962 ・ 昭和37 ・ 1962-4-3" />
+      <label>生年月日（yyyymmdd・西暦・和暦どれでも）</label>
+      <input data-date="birth" value="${escapeHtml(p.birth)}" inputmode="text" placeholder="19620403 と入力" />
       <div class="dconv" id="conv-birth"></div>
     </div>
     <div class="field">
-      <label>没年月日（西暦・和暦どちらでも可）</label>
-      <input data-date="death" value="${escapeHtml(p.death)}" placeholder="存命なら空欄" />
+      <label>没年月日（存命なら空欄）</label>
+      <input data-date="death" value="${escapeHtml(p.death)}" inputmode="text" placeholder="19700302 と入力" />
       <div class="dconv" id="conv-death"></div>
     </div>
     <div class="field"><label>本籍地</label><input data-k="honseki" value="${escapeHtml(p.honseki)}" /></div>
