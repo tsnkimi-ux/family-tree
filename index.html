@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>わが家の家系図</title>
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#35597a" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="家系図" />
+<link rel="apple-touch-icon" href="icon-512.png" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<style>
+  :root{
+    --bg:#f3ede1; --surface:#fdfbf5; --line:#e2dac9; --line2:#cabfa9;
+    --text:#2b2b28; --muted:#6f6656; --faint:#9c927f;
+    --accent:#35597a; --accent-bg:#e6ebf1;
+    --male:#e9eef3; --male-b:#3a5a78; --male-t:#26364a;
+    --female:#f6ece8; --female-b:#b0413e; --female-t:#6e2320;
+    --neutral:#efe8da; --neutral-b:#b8ad97; --neutral-t:#4a4234;
+    --self-b:#a6402f; --tree-line:#a89b82; --radius:8px;
+    --serif:"Yu Mincho","Hiragino Mincho ProN","YuMincho",serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,"Hiragino Sans","Yu Gothic",system-ui,sans-serif;font-size:14px;line-height:1.6;display:flex;flex-direction:column}
+  button{font-family:inherit;font-size:13px;cursor:pointer}
+  input,select,textarea{font-family:inherit;font-size:13px;width:100%;padding:6px 8px;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--text)}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-bg)}
+  textarea{resize:vertical}
+  label{font-size:11px;color:var(--muted);display:block;margin-bottom:2px}
+  .field{margin-bottom:9px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  /* toolbar */
+  header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--surface);border-top:3px solid var(--accent);border-bottom:1px solid var(--line);flex:none;flex-wrap:wrap}
+  header .brand{display:flex;align-items:center;gap:8px;min-width:0}
+  header .brand svg{flex:none}
+  #title{font-family:var(--serif);font-size:16px;font-weight:500;border:none;background:transparent;width:auto;max-width:280px;padding:4px 6px}
+  #title:hover,#title:focus{background:var(--bg);outline:none}
+  .tbtn{background:var(--surface);border:1px solid var(--line2);border-radius:6px;padding:6px 10px;display:inline-flex;align-items:center;gap:5px}
+  .tbtn:hover{background:var(--bg)}
+  .tbtn.primary{background:var(--accent-bg);border-color:var(--accent-bg);color:var(--accent)}
+  .tbtn.primary:hover{filter:brightness(.97)}
+  /* layout */
+  main{display:grid;grid-template-columns:322px 1fr;flex:1;min-height:0}
+  aside{border-right:1px solid var(--line);background:var(--surface);overflow-y:auto;padding:12px}
+  .tree-wrap{overflow:auto;background:var(--bg);position:relative}
+  @media (max-width:760px){
+    main{display:flex;flex-direction:column}
+    .tree-wrap{order:-1;height:42vh;flex:none;border-bottom:1px solid var(--line)}
+    aside{flex:1;min-height:0;border-right:none}
+    .brand{flex:1 1 100%}
+    #title{max-width:none;flex:1}
+    .toolbtns{flex:1 1 100%;flex-wrap:wrap;justify-content:flex-start}
+    .tbtn{padding:6px 9px;font-size:12px}
+    input,select,textarea{font-size:16px}
+    .overlay{padding:10px}
+    .modal{padding:18px 16px}
+  }
+  .sec{font-size:10.5px;letter-spacing:.1em;color:var(--accent);margin:16px 0 7px;font-weight:500;border-left:2px solid var(--female-b);padding-left:7px}
+  .sec:first-child{margin-top:0}
+  .picker{display:flex;gap:6px;margin-bottom:8px}
+  .picker select{flex:1}
+  .mini{padding:6px 8px;border:1px solid var(--line2);border-radius:6px;background:var(--surface)}
+  .mini:hover{background:var(--bg)}
+  .danger{color:#a32d2d;border-color:#e6c3c3}
+  .danger:hover{background:#fbeaea}
+  /* events */
+  .ev{display:flex;gap:6px;align-items:center;margin-bottom:5px}
+  .ev input.y{width:70px;flex:none}
+  .ev button{flex:none;border:1px solid var(--line2);background:var(--surface);border-radius:6px;width:28px;height:30px;color:var(--muted)}
+  .ev button:hover{background:var(--bg)}
+  .addlink{font-size:12px;color:var(--accent);background:none;border:1px dashed var(--line2);border-radius:6px;padding:5px 8px;width:100%}
+  .addlink:hover{background:var(--bg)}
+  /* photo */
+  .photo{width:100%;height:120px;border:1px dashed var(--line2);border-radius:var(--radius);display:flex;align-items:center;justify-content:center;color:var(--faint);background:var(--bg);overflow:hidden}
+  .photo img{width:100%;height:100%;object-fit:cover}
+  .empty-hint{color:var(--muted);text-align:center;padding:40px 16px;max-width:360px;margin:0 auto}
+  .empty-hint h2{font-weight:500;font-size:16px}
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(20,20,18,.45);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}
+  .modal{background:var(--surface);border-radius:12px;max-width:640px;width:100%;max-height:86vh;overflow:auto;padding:22px 24px}
+  .modal h2{font-family:var(--serif);font-weight:500;font-size:19px;margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .modal h3{font-weight:500;font-size:14px;margin:18px 0 4px;color:var(--accent)}
+  .modal ol{padding-left:20px;margin:6px 0}
+  .modal li{margin-bottom:7px}
+  .modal a{color:var(--accent)}
+  .step-note{background:var(--bg);border-left:3px solid var(--accent);border-radius:0 6px 6px 0;padding:6px 10px;font-size:12.5px;color:var(--muted);margin-top:4px}
+  .lk-card{border:1px solid var(--line);border-radius:10px;padding:11px 14px;margin-bottom:9px}
+  .lk-head{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-weight:500;font-size:13.5px}
+  .lk-tag{font-size:11px;background:var(--accent-bg);color:var(--accent);border-radius:6px;padding:2px 8px;font-weight:400}
+  .lk-tag.sub{background:var(--bg);color:var(--muted)}
+  .lk-card a{display:block;color:var(--accent);font-size:13px;text-decoration:none;padding:3px 0}
+  .lk-card a:hover{text-decoration:underline}
+  .lk-note{font-size:11.5px;color:var(--muted);margin-top:7px;border-top:1px solid var(--line);padding-top:7px}
+  .close-x{float:right;border:none;background:none;font-size:20px;color:var(--muted);cursor:pointer;line-height:1}
+  svg text{font-family:-apple-system,"Hiragino Sans","Yu Gothic",sans-serif}
+  .node rect{cursor:pointer}
+  .foot{font-size:11px;color:var(--faint);margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="4" r="2.4" stroke="var(--accent)" stroke-width="1.4"/><circle cx="4.5" cy="15" r="2.4" stroke="var(--accent)" stroke-width="1.4"/><circle cx="15.5" cy="15" r="2.4" stroke="var(--accent)" stroke-width="1.4"/><path d="M10 6.4V10M10 10L4.5 12.6M10 10l5.5 2.6" stroke="var(--accent)" stroke-width="1.4"/></svg>
+    <input id="title" value="わが家の家系図" />
+  </div>
+  <div class="toolbtns" style="display:flex;gap:6px">
+    <button class="tbtn" id="btnGuide">📖 調査ガイド</button>
+    <button class="tbtn" id="btnLinks">🔗 資料請求先</button>
+    <button class="tbtn" id="btnOpen">開く</button>
+    <button class="tbtn" id="btnSave">保存</button>
+    <button class="tbtn" id="btnExport">⤓ 書き出し</button>
+    <button class="tbtn primary" id="btnAdd">＋ 人物を追加</button>
+  </div>
+</header>
+
+<main>
+  <aside id="panel"><div class="empty-hint" id="emptyHint">
+    <h2>家系図をはじめましょう</h2>
+    <p style="color:var(--muted)">右上の「＋ 人物を追加」から、まず自分や分かっている人を登録してください。</p>
+    <p><button class="tbtn" id="btnSample">サンプルを表示</button></p>
+    <p style="font-size:12px;color:var(--faint)">調べ方に迷ったら「📖 調査ガイド」を開いてください。</p>
+  </div></aside>
+  <div class="tree-wrap" id="treeWrap"></div>
+</main>
+
+<input type="file" id="fileInput" accept="application/json" style="display:none" />
+
+<script>
+"use strict";
+const LS_KEY = "familytree_v1";
+let state = { title:"わが家の家系図", people:[] };
+let selectedId = null;
+let uidc = 1;
+const uid = () => "p" + (uidc++) + "_" + Math.floor(Math.random()*1e6).toString(36);
+
+function newPerson(over){
+  return Object.assign({
+    id: uid(), lastName:"", firstName:"", maidenName:"", gender:"unknown",
+    birth:"", death:"", honseki:"", occupation:"",
+    fatherId:"", motherId:"", spouseId:"",
+    events:[], episode:"", source:"", photo:""
+  }, over||{});
+}
+const byId = id => state.people.find(p=>p.id===id);
+const fullName = p => ((p.lastName||"")+" "+(p.firstName||"")).trim() || "（無名）";
+
+/* ---------- persistence ---------- */
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
+function load(){
+  try{ const s = localStorage.getItem(LS_KEY); if(s){ state = JSON.parse(s); return true; } }catch(e){}
+  return false;
+}
+
+/* ---------- rendering: form ---------- */
+function personOptions(excludeId, selected, allowEmpty){
+  let html = allowEmpty ? '<option value="">（なし）</option>' : "";
+  state.people.filter(p=>p.id!==excludeId).forEach(p=>{
+    html += `<option value="${p.id}" ${p.id===selected?"selected":""}>${escapeHtml(fullName(p))}</option>`;
+  });
+  return html;
+}
+function escapeHtml(s){ return (s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function renderPanel(){
+  const panel = document.getElementById("panel");
+  if(state.people.length===0){ document.getElementById("treeWrap").innerHTML=""; renderEmpty(); return; }
+  if(!selectedId || !byId(selectedId)) selectedId = state.people[0].id;
+  const p = byId(selectedId);
+  const evRows = p.events.map((e,i)=>`
+    <div class="ev">
+      <input class="y" data-ev="${i}" data-k="year" value="${escapeHtml(e.year)}" placeholder="年" />
+      <input data-ev="${i}" data-k="text" value="${escapeHtml(e.text)}" placeholder="できごと" />
+      <button data-del-ev="${i}" title="削除">×</button>
+    </div>`).join("");
+
+  panel.innerHTML = `
+    <div class="picker">
+      <select id="selPerson">${personOptions(null, selectedId, false)}</select>
+      <button class="mini danger" id="btnDel" title="この人物を削除">削除</button>
+    </div>
+
+    <div class="photo" id="photoBox">${p.photo?`<img src="${p.photo}" alt=""/>`:'＋ 写真を追加'}</div>
+    <input type="file" id="photoInput" accept="image/*" style="display:none" />
+    ${p.photo?'<button class="mini" id="btnPhotoDel" style="width:100%;margin-top:4px">写真を削除</button>':''}
+
+    <div class="sec">基本情報</div>
+    <div class="row2">
+      <div class="field"><label>姓</label><input data-k="lastName" value="${escapeHtml(p.lastName)}" /></div>
+      <div class="field"><label>名</label><input data-k="firstName" value="${escapeHtml(p.firstName)}" /></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>旧姓</label><input data-k="maidenName" value="${escapeHtml(p.maidenName)}" placeholder="婚姻前の姓" /></div>
+      <div class="field"><label>性別</label><select data-k="gender">
+        <option value="male" ${p.gender==="male"?"selected":""}>男</option>
+        <option value="female" ${p.gender==="female"?"selected":""}>女</option>
+        <option value="unknown" ${p.gender==="unknown"?"selected":""}>不明</option>
+      </select></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>生年月日</label><input data-k="birth" value="${escapeHtml(p.birth)}" placeholder="明治30年（1897）5月1日" /></div>
+      <div class="field"><label>没年月日</label><input data-k="death" value="${escapeHtml(p.death)}" placeholder="存命なら空欄" /></div>
+    </div>
+    <div class="field"><label>本籍地</label><input data-k="honseki" value="${escapeHtml(p.honseki)}" /></div>
+    <div class="field"><label>職業・屋号</label><input data-k="occupation" value="${escapeHtml(p.occupation)}" placeholder="農業・「東家」など" /></div>
+
+    <div class="sec">関係</div>
+    <div class="row2">
+      <div class="field"><label>父</label><select data-k="fatherId">${personOptions(p.id,p.fatherId,true)}</select></div>
+      <div class="field"><label>母</label><select data-k="motherId">${personOptions(p.id,p.motherId,true)}</select></div>
+    </div>
+    <div class="field"><label>配偶者</label><select data-k="spouseId">${personOptions(p.id,p.spouseId,true)}</select></div>
+
+    <div class="sec">経歴・できごと</div>
+    <div id="evList">${evRows}</div>
+    <button class="addlink" id="btnAddEv">＋ できごとを追加</button>
+
+    <div class="sec">エピソード・人柄</div>
+    <div class="field"><textarea data-k="episode" rows="3" placeholder="聞いた話や人柄など">${escapeHtml(p.episode)}</textarea></div>
+
+    <div class="sec">出典</div>
+    <div class="field"><input data-k="source" value="${escapeHtml(p.source)}" placeholder="〇〇家 改製原戸籍 / 祖母の話 など" /></div>
+
+    <div class="foot">データは自動的にこの端末に保存されます。バックアップは上部の「保存」でファイルに書き出せます。</div>
+  `;
+  bindPanel(p);
+}
+
+function renderEmpty(){
+  document.getElementById("panel").innerHTML = document.getElementById("emptyHintTemplate").innerHTML;
+  bindEmpty();
+}
+
+function bindPanel(p){
+  document.getElementById("selPerson").onchange = e=>{ selectedId=e.target.value; renderAll(); };
+  document.getElementById("btnDel").onclick = ()=>deletePerson(p.id);
+  // simple fields
+  document.querySelectorAll("#panel [data-k]").forEach(el=>{
+    if(el.closest(".ev")) return;
+    el.oninput = ()=>{ p[el.dataset.k]=el.value; if(["lastName","firstName","gender","birth","death"].includes(el.dataset.k)) renderTree(); save(); if(el.tagName==="SELECT"){ renderTree(); } };
+    if(el.tagName==="SELECT") el.onchange = ()=>{ p[el.dataset.k]=el.value; renderTree(); save(); };
+  });
+  // events
+  document.querySelectorAll("#evList [data-ev]").forEach(el=>{
+    el.oninput = ()=>{ p.events[+el.dataset.ev][el.dataset.k]=el.value; save(); };
+  });
+  document.querySelectorAll("#evList [data-del-ev]").forEach(el=>{
+    el.onclick = ()=>{ p.events.splice(+el.dataset.delEv,1); renderPanel(); save(); };
+  });
+  document.getElementById("btnAddEv").onclick = ()=>{ p.events.push({year:"",text:""}); renderPanel(); save(); };
+  // photo
+  const pb = document.getElementById("photoBox");
+  const pi = document.getElementById("photoInput");
+  pb.onclick = ()=>pi.click();
+  pi.onchange = ()=>{ const f=pi.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ p.photo=r.result; renderPanel(); save(); }; r.readAsDataURL(f); };
+  const del = document.getElementById("btnPhotoDel"); if(del) del.onclick=()=>{ p.photo=""; renderPanel(); save(); };
+}
+
+function bindEmpty(){
+  const s=document.getElementById("btnSample"); if(s) s.onclick=loadSample;
+}
+
+/* ---------- CRUD ---------- */
+function addPerson(){
+  const p = newPerson();
+  state.people.push(p); selectedId=p.id; renderAll(); save();
+}
+function deletePerson(id){
+  if(!confirm("この人物を削除しますか？")) return;
+  state.people = state.people.filter(p=>p.id!==id);
+  state.people.forEach(p=>{ ["fatherId","motherId","spouseId"].forEach(k=>{ if(p[k]===id) p[k]=""; }); });
+  selectedId = state.people[0] ? state.people[0].id : null;
+  renderAll(); save();
+}
+
+/* ---------- tree layout ---------- */
+function renderTree(){
+  const wrap = document.getElementById("treeWrap");
+  const people = state.people;
+  if(people.length===0){ wrap.innerHTML=""; return; }
+  const map = new Map(people.map(p=>[p.id,p]));
+  const has = id => id && map.has(id);
+  const spouse = p => has(p.spouseId) ? p.spouseId : null;
+
+  // build layout nodes (couples merged)
+  const usedIn = new Set(); const nodes=[]; const nodeOf=new Map();
+  people.forEach(p=>{
+    if(usedIn.has(p.id)) return;
+    const s = spouse(p);
+    let members = (s && !usedIn.has(s)) ? [p.id,s] : [p.id];
+    // father-left ordering
+    members.sort((a,b)=>{ const ga=map.get(a).gender, gb=map.get(b).gender;
+      return (ga==="male"?0:1)-(gb==="male"?0:1); });
+    const nid = "n"+nodes.length;
+    const node = {id:nid, members};
+    nodes.push(node); members.forEach(m=>{usedIn.add(m); nodeOf.set(m,nid);});
+  });
+  const byNode = new Map(nodes.map(n=>[n.id,n]));
+  const childNodes = new Map(nodes.map(n=>[n.id,[]]));
+  nodes.forEach(n=>{
+    let parentNode=null;
+    for(const m of n.members){
+      const p=map.get(m);
+      const par = has(p.fatherId)?p.fatherId:(has(p.motherId)?p.motherId:null);
+      if(par){ parentNode=nodeOf.get(par); break; }
+    }
+    n.parentNode=parentNode;
+    if(parentNode && parentNode!==n.id) childNodes.get(parentNode).push(n.id);
+  });
+  // generation via BFS from roots
+  const roots = nodes.filter(n=>!n.parentNode);
+  const gen = new Map(); const q=[];
+  roots.forEach(r=>{ gen.set(r.id,0); q.push(r.id); });
+  let guard=0;
+  while(q.length && guard++<10000){ const id=q.shift(); const g=gen.get(id);
+    childNodes.get(id).forEach(c=>{ if(!gen.has(c)){ gen.set(c,g+1); q.push(c);} }); }
+  nodes.forEach(n=>{ if(!gen.has(n.id)) gen.set(n.id,0); });
+
+  // tidy x
+  let cursor=0; const nx=new Map(); const done=new Set();
+  function place(nid){
+    if(done.has(nid)) return; done.add(nid);
+    const kids = childNodes.get(nid);
+    const w = byNode.get(nid).members.length;
+    if(kids.length===0){ nx.set(nid, cursor + (w-1)/2); cursor += Math.max(w,1); }
+    else{ kids.forEach(place); const xs=kids.map(k=>nx.get(k));
+      nx.set(nid,(Math.min(...xs)+Math.max(...xs))/2); }
+  }
+  roots.forEach(r=>place(r.id));
+
+  // pixel positions
+  const SLOT=150, ROW=118, BW=124, BH=52, MX=40, MY=34;
+  const pos = new Map(); let maxSlot=0, maxGen=0;
+  nodes.forEach(n=>{
+    const g=gen.get(n.id); maxGen=Math.max(maxGen,g);
+    const center=nx.get(n.id);
+    n.members.forEach((m,i)=>{
+      const slot = n.members.length===2 ? center + (i===0?-0.5:0.5) : center;
+      maxSlot=Math.max(maxSlot,slot);
+      pos.set(m,{x:MX+slot*SLOT, y:MY+g*ROW});
+    });
+  });
+  const W = MX*2 + (maxSlot)*SLOT + BW;
+  const H = MY*2 + maxGen*ROW + BH;
+
+  // draw
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  // couple lines + parent-child links
+  nodes.forEach(n=>{
+    if(n.members.length===2){
+      const a=pos.get(n.members[0]), b=pos.get(n.members[1]);
+      const y=a.y+BH/2;
+      s += `<line x1="${a.x+BW/2}" y1="${y}" x2="${b.x-BW/2}" y2="${y}" stroke="var(--tree-line)" stroke-width="1.5"/>`;
+    }
+    // link to child nodes
+    const px = MX + nx.get(n.id)*SLOT + BW/2;   // node center x
+    const py = MY + gen.get(n.id)*ROW + BH;      // node bottom y
+    childNodes.get(n.id).forEach(cid=>{
+      const c=byNode.get(cid); const ccx = MX + nx.get(cid)*SLOT + BW/2;
+      const cty = MY + gen.get(cid)*ROW;
+      const midY = py + (ROW-BH)/2;
+      s += `<path d="M ${px} ${py} V ${midY} H ${ccx} V ${cty}" stroke="var(--tree-line)" stroke-width="1.5" fill="none"/>`;
+    });
+  });
+  // boxes
+  people.forEach(p=>{
+    const pt = pos.get(p.id); if(!pt) return;
+    let fill="var(--neutral)", bd="var(--neutral-b)", tc="var(--neutral-t)";
+    if(p.gender==="male"){ fill="var(--male)"; bd="var(--male-b)"; tc="var(--male-t)"; }
+    else if(p.gender==="female"){ fill="var(--female)"; bd="var(--female-b)"; tc="var(--female-t)"; }
+    const sel = p.id===selectedId;
+    const sw = sel?2.5:1.2; const stroke = sel?"var(--self-b)":bd;
+    const years = ((p.birth?yr(p.birth):"")+"–"+(p.death?yr(p.death):"")).replace(/^–$/,"");
+    s += `<g class="node" data-id="${p.id}">
+      <rect x="${pt.x-BW/2}" y="${pt.y}" width="${BW}" height="${BH}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
+      <text x="${pt.x}" y="${pt.y+22}" text-anchor="middle" font-size="13" fill="${tc}">${escapeHtml(clip(fullName(p),9))}</text>
+      <text x="${pt.x}" y="${pt.y+39}" text-anchor="middle" font-size="10.5" fill="${tc}" opacity=".85">${escapeHtml(years)}</text>
+    </g>`;
+  });
+  s += `</svg>`;
+  wrap.innerHTML = s;
+  wrap.querySelectorAll(".node").forEach(g=>{ g.onclick=()=>{ selectedId=g.dataset.id; renderAll(); }; });
+}
+function yr(s){ const m=(s||"").match(/(\d{3,4})/); return m?m[1]:s; }
+function clip(s,n){ return s.length>n ? s.slice(0,n-1)+"…" : s; }
+
+/* ---------- file io ---------- */
+function saveFile(){
+  state.title = document.getElementById("title").value;
+  const blob = new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  const name = (state.title||"family").replace(/[\\/:*?"<>|]/g,"_") + ".json";
+  const a = document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function openFile(){ document.getElementById("fileInput").click(); }
+document.getElementById("fileInput").onchange = function(){
+  const f=this.files[0]; if(!f) return; const r=new FileReader();
+  r.onload=()=>{ try{ const d=JSON.parse(r.result);
+    if(!d.people) throw 0;
+    state=d; selectedId=state.people[0]?state.people[0].id:null;
+    document.getElementById("title").value=state.title||"わが家の家系図";
+    renderAll(); save();
+  }catch(e){ alert("読み込めませんでした。JSONファイルを確認してください。"); } };
+  r.readAsText(f); this.value="";
+};
+
+/* ---------- export: GEDCOM / PNG ---------- */
+const oneline = s => (s||"").replace(/[\r\n]+/g," ").trim();
+
+function buildGedcom(){
+  const people = state.people;
+  const idx = new Map(people.map((p,i)=>["I"+(i+1), p.id]));
+  const xref = new Map(people.map((p,i)=>[p.id, "@I"+(i+1)+"@"]));
+  const map = new Map(people.map(p=>[p.id,p]));
+  const has = id => id && map.has(id);
+
+  const fams = new Map(); // key -> {husb,wife,chil:[]}
+  const key = (f,m)=> (f||"")+"|"+(m||"");
+  // couples
+  people.forEach(p=>{
+    if(has(p.spouseId)){
+      const a=p, b=map.get(p.spouseId);
+      const male = a.gender==="male"?a:(b.gender==="male"?b:a);
+      const female = male===a?b:a;
+      if(!fams.has(key(male.id,female.id)) && !fams.has(key(female.id,male.id)))
+        fams.set(key(male.id,female.id), {husb:male.id, wife:female.id, chil:[]});
+    }
+  });
+  // children
+  people.forEach(p=>{
+    const f = has(p.fatherId)?p.fatherId:"";
+    const m = has(p.motherId)?p.motherId:"";
+    if(!f && !m) return;
+    let fk=null;
+    for(const k of fams.keys()){ const fam=fams.get(k); if((fam.husb||"")===f && (fam.wife||"")===m){ fk=k; break; } }
+    if(!fk){ fk=key(f,m); fams.set(fk,{husb:f||null, wife:m||null, chil:[]}); }
+    fams.get(fk).chil.push(p.id);
+  });
+  const famX = new Map(); let fi=1; fams.forEach((v,k)=>famX.set(k,"@F"+(fi++)+"@"));
+  const fams_of = new Map(), famc_of = new Map();
+  fams.forEach((fam,k)=>{ const id=famX.get(k);
+    if(fam.husb){ (fams_of.get(fam.husb)||fams_of.set(fam.husb,[]).get(fam.husb)).push(id); }
+    if(fam.wife){ (fams_of.get(fam.wife)||fams_of.set(fam.wife,[]).get(fam.wife)).push(id); }
+    fam.chil.forEach(c=>{ (famc_of.get(c)||famc_of.set(c,[]).get(c)).push(id); });
+  });
+
+  const L=[];
+  L.push("0 HEAD","1 SOUR FamilyTreeApp","1 GEDC","2 VERS 5.5.1","2 FORM LINEAGE-LINKED","1 CHAR UTF-8");
+  people.forEach(p=>{
+    L.push("0 "+xref.get(p.id)+" INDI");
+    L.push("1 NAME "+oneline(p.firstName)+" /"+oneline(p.lastName)+"/");
+    if(p.maidenName) L.push("2 _MARNM /"+oneline(p.maidenName)+"/");
+    if(p.gender==="male"||p.gender==="female") L.push("1 SEX "+(p.gender==="male"?"M":"F"));
+    if(p.birth){ L.push("1 BIRT"); const y=yr(p.birth); if(/^\d{3,4}$/.test(y)) L.push("2 DATE "+y); }
+    if(p.death){ L.push("1 DEAT"); const y=yr(p.death); if(/^\d{3,4}$/.test(y)) L.push("2 DATE "+y); }
+    if(p.occupation) L.push("1 OCCU "+oneline(p.occupation));
+    (fams_of.get(p.id)||[]).forEach(id=>L.push("1 FAMS "+id));
+    (famc_of.get(p.id)||[]).forEach(id=>L.push("1 FAMC "+id));
+    const note=[];
+    if(p.birth) note.push("生年月日: "+p.birth);
+    if(p.death) note.push("没年月日: "+p.death);
+    if(p.honseki) note.push("本籍: "+p.honseki);
+    if(p.events && p.events.length){ note.push("経歴:"); p.events.forEach(e=>{ if(e.year||e.text) note.push("  "+(e.year||"")+" "+(e.text||"")); }); }
+    if(p.episode) note.push("エピソード: "+p.episode);
+    if(p.source) note.push("出典: "+p.source);
+    if(note.length){ L.push("1 NOTE "+note[0]); for(let i=1;i<note.length;i++) L.push("2 CONT "+note[i]); }
+  });
+  fams.forEach((fam,k)=>{
+    L.push("0 "+famX.get(k)+" FAM");
+    if(fam.husb) L.push("1 HUSB "+xref.get(fam.husb));
+    if(fam.wife) L.push("1 WIFE "+xref.get(fam.wife));
+    fam.chil.forEach(c=>L.push("1 CHIL "+xref.get(c)));
+  });
+  L.push("0 TRLR");
+  return L.join("\n");
+}
+
+function exportGedcom(){
+  if(state.people.length===0){ alert("人物がまだ登録されていません。"); return; }
+  const blob=new Blob([buildGedcom()],{type:"text/plain;charset=utf-8"});
+  const name=(state.title||"family").replace(/[\\/:*?"<>|]/g,"_")+".ged";
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+function exportPNG(){
+  const svg=document.querySelector("#treeWrap svg");
+  if(!svg){ alert("家系図がありません。人物を登録してください。"); return; }
+  const clone=svg.cloneNode(true);
+  clone.setAttribute("style","font-family:'Yu Gothic','Hiragino Sans',sans-serif");
+  let markup=new XMLSerializer().serializeToString(clone);
+  const cs=getComputedStyle(document.documentElement);
+  ["--male","--male-b","--male-t","--female","--female-b","--female-t","--neutral","--neutral-b","--neutral-t","--self-b","--tree-line","--text"].forEach(v=>{
+    markup=markup.split("var("+v+")").join(cs.getPropertyValue(v).trim());
+  });
+  const w=+svg.getAttribute("width"), h=+svg.getAttribute("height"), scale=2;
+  const img=new Image();
+  const url=URL.createObjectURL(new Blob([markup],{type:"image/svg+xml;charset=utf-8"}));
+  img.onload=()=>{
+    const c=document.createElement("canvas"); c.width=w*scale; c.height=h*scale;
+    const ctx=c.getContext("2d"); ctx.scale(scale,scale);
+    ctx.fillStyle=(cs.getPropertyValue("--bg").trim())||"#f3ede1"; ctx.fillRect(0,0,w,h);
+    ctx.drawImage(img,0,0); URL.revokeObjectURL(url);
+    c.toBlob(b=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(b);
+      a.download=(state.title||"family").replace(/[\\/:*?"<>|]/g,"_")+".png"; a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000); });
+  };
+  img.onerror=()=>{ URL.revokeObjectURL(url); alert("画像の書き出しに失敗しました。"); };
+  img.src=url;
+}
+
+function openExport(){
+  const html=`
+  <div class="overlay" id="exportOverlay">
+   <div class="modal" style="max-width:460px">
+    <button class="close-x" id="exportClose">×</button>
+    <h2>書き出し</h2>
+    <p style="color:var(--muted);margin-top:2px">用途に合わせて書き出せます。</p>
+    <div class="lk-card" style="cursor:pointer" id="expGed">
+      <div class="lk-head">GEDCOM（.ged）</div>
+      <p class="cc-desc" style="font-size:12.5px;color:var(--muted);margin:0">家系図の国際標準形式。他の家系図ソフトへ移すためのデータ。一生モノの保存に。</p>
+    </div>
+    <div class="lk-card" style="cursor:pointer" id="expPng">
+      <div class="lk-head">画像（.png）</div>
+      <p class="cc-desc" style="font-size:12.5px;color:var(--muted);margin:0">今表示している家系図を画像として保存。印刷や共有・記念に。</p>
+    </div>
+    <p style="font-size:11.5px;color:var(--faint);margin-top:10px">※ 編集用のバックアップ（JSON）は上部の「保存」から。</p>
+   </div>
+  </div>`;
+  const div=document.createElement("div"); div.innerHTML=html; document.body.appendChild(div.firstElementChild);
+  const ov=document.getElementById("exportOverlay");
+  const close=()=>ov.remove();
+  document.getElementById("exportClose").onclick=close;
+  ov.onclick=e=>{ if(e.target===ov) close(); };
+  document.getElementById("expGed").onclick=()=>{ exportGedcom(); close(); };
+  document.getElementById("expPng").onclick=()=>{ exportPNG(); close(); };
+}
+
+/* ---------- guide ---------- */
+function openGuide(){
+  const html = `
+  <div class="overlay" id="guideOverlay">
+   <div class="modal">
+    <button class="close-x" id="guideClose">×</button>
+    <h2>調査の進め方ガイド</h2>
+    <p style="color:var(--muted);margin-top:2px">上から順に進めるのが基本です。分かったことは、その都度この家系図アプリに入力していきましょう。</p>
+
+    <h3>STEP 1　聞き取り・手元の資料（今すぐ）</h3>
+    <ol>
+      <li>祖父母や親戚に、氏名・<b>本籍地</b>・生没年・言い伝えを聞く（記憶は失われるので最優先）</li>
+      <li>家に残る写真・手紙・卒業証書・賞状などを集める</li>
+    </ol>
+    <div class="step-note">→ アプリ入力：人物を追加し、基本情報と「エピソード」「写真」を記録</div>
+
+    <h3>STEP 2　戸籍をさかのぼる（家系の骨組み）</h3>
+    <ol>
+      <li>自分の戸籍謄本を取得（親の名前・前の本籍が手がかり）</li>
+      <li><b>広域交付</b>（2024年〜）で、最寄りの窓口から直系の戸籍をまとめて請求。「たどれる限りすべて」と伝える</li>
+      <li>広域交付で取れない古い分は、本籍地へ<b>郵送請求</b></li>
+    </ol>
+    <div class="step-note">→ アプリ入力：判明した人物を追加し、父・母・配偶者でつなぐ。「本籍地」「出典」も記録</div>
+
+    <h3>STEP 3　肉付け調査（暮らし・仕事）</h3>
+    <ol>
+      <li>菩提寺の過去帳・墓石（戒名・没年）</li>
+      <li>軍歴証明書（都道府県に請求）／旧土地台帳（法務局）</li>
+      <li>市町村史・郷土史（図書館）で地域と生業を確認</li>
+    </ol>
+    <div class="step-note">→ アプリ入力：「職業・屋号」「経歴・できごと」に年表として追記</div>
+
+    <h3>STEP 4　オンライン深掘り（国立国会図書館）</h3>
+    <ol>
+      <li><a href="https://ndlsearch.ndl.go.jp" target="_blank" rel="noopener">国立国会図書館サーチ</a>で利用者登録し、<a href="https://www.ndl.go.jp/jp/use/digital_transmission/individuals_index.html" target="_blank" rel="noopener">個人送信サービス</a>（無料）を有効化</li>
+      <li><a href="https://dl.ndl.go.jp" target="_blank" rel="noopener">デジタルコレクション</a>で人名録・郷土史などを閲覧</li>
+      <li>調べ方は<a href="https://ndlsearch.ndl.go.jp/rnavi/humanities/post_101070" target="_blank" rel="noopener">リサーチ・ナビ「先祖・ルーツを調べる」</a>を参照</li>
+    </ol>
+    <div class="step-note">→ アプリ入力：見つけた事実を「経歴」「エピソード」に、根拠を「出典」に</div>
+
+    <h3>STEP 5　整理・仕上げ</h3>
+    <ol>
+      <li>家系図を見ながら抜け・矛盾を確認し、出典をそろえる</li>
+      <li>「保存」でJSONファイルにバックアップ（大切なデータを二重に保管）</li>
+    </ol>
+    <p style="font-size:12px;color:var(--faint);margin-top:16px">※ 直系は請求できますが、傍系（叔父・いとこ等）は原則、委任状などが必要です。</p>
+   </div>
+  </div>`;
+  const div=document.createElement("div"); div.innerHTML=html; document.body.appendChild(div.firstElementChild);
+  const ov=document.getElementById("guideOverlay");
+  document.getElementById("guideClose").onclick=()=>ov.remove();
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+}
+
+/* ---------- links ---------- */
+function openLinks(){
+  const html = `
+  <div class="overlay" id="linksOverlay">
+   <div class="modal">
+    <button class="close-x" id="linksClose">×</button>
+    <h2>資料請求先</h2>
+    <p style="color:var(--muted);margin-top:2px">まず渋谷（広域交付）で一括 → 取れない古い戸籍を東村山ほか本籍地へ郵送 → 国立国会図書館で肉付け、の順で進めます。</p>
+
+    <h3>戸籍の請求（役所）</h3>
+    <div class="lk-card">
+      <div class="lk-head">渋谷区 <span class="lk-tag">本籍地・広域交付</span></div>
+      <a href="https://www.city.shibuya.tokyo.jp/kurashi/koseki/koseki-shomei/koseki_kouiki.html" target="_blank" rel="noopener">広域交付の請求（窓口で全国分を一括）</a>
+      <a href="https://www.city.shibuya.tokyo.jp/kurashi/koseki/koseki-shomei/postal.html" target="_blank" rel="noopener">郵送で請求する</a>
+      <a href="https://www.city.shibuya.tokyo.jp/kurashi/koseki/koseki-shomei/copy.html" target="_blank" rel="noopener">窓口で請求する</a>
+      <div class="lk-note">窓口（広域交付）：本庁舎のみ・平日8:30〜16:30・顔写真付き身分証1点・本人が来庁<br>郵送先：〒150-8010 渋谷区役所 住民戸籍課 郵送担当</div>
+    </div>
+    <div class="lk-card">
+      <div class="lk-head">東村山市 <span class="lk-tag sub">古い戸籍の郵送</span></div>
+      <a href="https://www.city.higashimurayama.tokyo.jp/kurashi/koseki/koseki/koseki_yuusou.html" target="_blank" rel="noopener">戸籍証明の郵送請求</a>
+      <a href="https://www.city.higashimurayama.tokyo.jp/dl/koseki/files/index_koseki_yuso.pdf" target="_blank" rel="noopener">郵送請求 請求書（PDF）</a>
+      <div class="lk-note">郵送先：〒189-8501 東京都東村山市本町1丁目2番地3 東村山市役所 市民課</div>
+    </div>
+    <div class="lk-note" style="border:none;padding:0;margin:2px 0 0">手数料：戸籍謄本450円／除籍・改製原戸籍750円。郵送は定額小為替（多めに）・返信用封筒・本人確認書類のコピーを同封。請求書に「直系尊属をさかのぼれる限りすべて」と記入。</div>
+
+    <h3>国立国会図書館（暮らし・仕事の調査）</h3>
+    <div class="lk-card">
+      <a href="https://ndlsearch.ndl.go.jp" target="_blank" rel="noopener">国立国会図書館サーチ（利用者登録）</a>
+      <a href="https://www.ndl.go.jp/jp/use/digital_transmission/individuals_index.html" target="_blank" rel="noopener">個人向けデジタル化資料送信サービス（無料）</a>
+      <a href="https://dl.ndl.go.jp" target="_blank" rel="noopener">デジタルコレクション</a>
+      <a href="https://ndlsearch.ndl.go.jp/rnavi/humanities/post_101070" target="_blank" rel="noopener">リサーチ・ナビ「先祖・ルーツを調べる」</a>
+      <a href="https://ndlsearch.ndl.go.jp/rnavi/humanities/post_148" target="_blank" rel="noopener">リサーチ・ナビ「系図を調べる」</a>
+    </div>
+   </div>
+  </div>`;
+  const div=document.createElement("div"); div.innerHTML=html; document.body.appendChild(div.firstElementChild);
+  const ov=document.getElementById("linksOverlay");
+  document.getElementById("linksClose").onclick=()=>ov.remove();
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+}
+
+/* ---------- sample ---------- */
+function loadSample(){
+  const gf=newPerson({lastName:"山田",firstName:"太郎",gender:"male",birth:"明治30年（1897）",death:"昭和45年（1970）",occupation:"農業"});
+  const gm=newPerson({lastName:"山田",firstName:"ハナ",maidenName:"佐藤",gender:"female",birth:"明治34年（1901）",death:"昭和60年（1985）"});
+  const fa=newPerson({lastName:"山田",firstName:"次郎",gender:"male",birth:"昭和5年（1930）",death:"平成17年（2005）",occupation:"農業・「東家」"});
+  const mo=newPerson({lastName:"山田",firstName:"よし子",maidenName:"田中",gender:"female",birth:"昭和10年（1935）"});
+  const me=newPerson({lastName:"山田",firstName:"一郎",gender:"male",birth:"昭和37年（1962）",
+    events:[{year:"1980",text:"高校卒業、家業を手伝う"},{year:"1995",text:"分家して独立"}],
+    episode:"村の消防団長を長く務めた、と母が話していた。",source:"祖母の話"});
+  const si=newPerson({lastName:"鈴木",firstName:"みどり",maidenName:"山田",gender:"female",birth:"昭和40年（1965）"});
+  gf.spouseId=gm.id; gm.spouseId=gf.id;
+  fa.spouseId=mo.id; mo.spouseId=fa.id;
+  fa.fatherId=gf.id; fa.motherId=gm.id;
+  me.fatherId=fa.id; me.motherId=mo.id;
+  si.fatherId=fa.id; si.motherId=mo.id;
+  state = {title:"山田家の家系図（サンプル）", people:[gf,gm,fa,mo,me,si]};
+  selectedId=me.id;
+  document.getElementById("title").value=state.title;
+  renderAll(); save();
+}
+
+/* ---------- boot ---------- */
+function renderAll(){ renderPanel(); renderTree(); }
+document.getElementById("btnAdd").onclick=addPerson;
+document.getElementById("btnSave").onclick=saveFile;
+document.getElementById("btnOpen").onclick=openFile;
+document.getElementById("btnGuide").onclick=openGuide;
+document.getElementById("btnLinks").onclick=openLinks;
+document.getElementById("btnExport").onclick=openExport;
+document.getElementById("title").oninput=()=>{ state.title=document.getElementById("title").value; save(); };
+
+// stash empty-hint template for reuse
+const tpl=document.createElement("template"); tpl.id="emptyHintTemplate";
+tpl.innerHTML=document.getElementById("emptyHint").outerHTML; document.body.appendChild(tpl);
+
+if(load()){
+  document.getElementById("title").value=state.title||"わが家の家系図";
+  selectedId=state.people[0]?state.people[0].id:null;
+}
+renderAll();
+
+if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+}
+</script>
+</body>
+</html>
