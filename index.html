@@ -32,6 +32,9 @@
   label{font-size:11px;color:var(--muted);display:block;margin-bottom:2px}
   .field{margin-bottom:9px}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .dconv{font-size:11px;color:var(--muted);margin-top:3px;min-height:14px;line-height:1.45}
+  .dconv .warn{color:var(--female-b)}
+  .saveentry{width:100%;justify-content:center;margin-top:10px;padding:8px}
   /* toolbar */
   header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--surface);border-top:3px solid var(--accent);border-bottom:1px solid var(--line);flex:none;flex-wrap:wrap}
   header .brand{display:flex;align-items:center;gap:8px;min-width:0}
@@ -154,6 +157,66 @@ function load(){
   return false;
 }
 
+/* ---------- date conversion (西暦/和暦) ---------- */
+const ERA_BASE = {明治:1867,大正:1911,昭和:1925,平成:1988,令和:2018,M:1867,T:1911,S:1925,H:1988,R:2018};
+function parseDate(raw){
+  if(!raw) return null;
+  let s = ("" + raw).replace(/[０-９]/g, c => "0123456789"["０１２３４５６７８９".indexOf(c)]).replace(/元(?=年|$|\s|\.|\/|-)/g,"1");
+  let y=null, rest="";
+  const em = s.match(/(明治|大正|昭和|平成|令和|[MTSHR])\s*(\d{1,2})/i);
+  if(em){
+    const key = em[1].length===1 ? em[1].toUpperCase() : em[1];
+    if(ERA_BASE[key]==null) return null;
+    y = ERA_BASE[key] + parseInt(em[2],10);
+    rest = s.slice(em.index + em[0].length);
+  } else {
+    const ym = s.match(/(\d{3,4})/);
+    if(!ym) return null;
+    y = parseInt(ym[1],10);
+    rest = s.slice(ym.index + ym[1].length);
+  }
+  if(y<1000 || y>2200) return null;
+  let m=null, d=null;
+  const mm = rest.match(/(\d{1,2})\s*月/), dd = rest.match(/(\d{1,2})\s*日/);
+  if(mm) m = parseInt(mm[1],10);
+  if(dd) d = parseInt(dd[1],10);
+  if(m==null){
+    const seps = rest.match(/^\D*(\d{1,2})(?:\D+(\d{1,2}))?/);
+    if(seps){ m = parseInt(seps[1],10); if(seps[2]!=null) d = parseInt(seps[2],10); }
+  }
+  if(m!=null && (m<1||m>12)) m=null;
+  if(d!=null && (d<1||d>31)) d=null;
+  return {y:y, m:m, d:d};
+}
+function seirekiToWa(y,m,d){
+  if(y<1868) return null;
+  const md = (m||6)*100 + (d||15);
+  let e;
+  if(y>2019 || (y===2019 && md>=501)) e=["令和",2018];
+  else if(y>1989 || (y===1989 && md>=108)) e=["平成",1988];
+  else if(y>1926 || (y===1926 && md>=1225)) e=["昭和",1925];
+  else if(y>1912 || (y===1912 && md>=730)) e=["大正",1911];
+  else e=["明治",1867];
+  return {era:e[0], y:y-e[1]};
+}
+function mdStr(info){ return (info.m?info.m+"月":"") + (info.d?info.d+"日":""); }
+function normalizeDate(raw){
+  const info = parseDate(raw);
+  if(!info) return raw;
+  const wa = seirekiToWa(info.y, info.m, info.d), md = mdStr(info);
+  if(wa) return wa.era + (wa.y===1?"元":wa.y) + "年（" + info.y + "）" + md;
+  return info.y + "年" + md;
+}
+function datePreview(raw){
+  if(!raw || !raw.trim()) return "";
+  const info = parseDate(raw);
+  if(!info) return '<span class="warn">自動変換できません（例：1962 ／ 昭和37 ／ 1962-4-3）</span>';
+  const wa = seirekiToWa(info.y, info.m, info.d), md = mdStr(info);
+  let s = "西暦" + info.y + "年" + md;
+  if(wa) s += "　／　" + wa.era + (wa.y===1?"元":wa.y) + "年" + md;
+  return "→ " + escapeHtml(s);
+}
+
 /* ---------- rendering: form ---------- */
 function personOptions(excludeId, selected, allowEmpty){
   let html = allowEmpty ? '<option value="">（なし）</option>' : "";
@@ -199,9 +262,15 @@ function renderPanel(){
         <option value="unknown" ${p.gender==="unknown"?"selected":""}>不明</option>
       </select></div>
     </div>
-    <div class="row2">
-      <div class="field"><label>生年月日</label><input data-k="birth" value="${escapeHtml(p.birth)}" placeholder="明治30年（1897）5月1日" /></div>
-      <div class="field"><label>没年月日</label><input data-k="death" value="${escapeHtml(p.death)}" placeholder="存命なら空欄" /></div>
+    <div class="field">
+      <label>生年月日（西暦・和暦どちらでも可）</label>
+      <input data-date="birth" value="${escapeHtml(p.birth)}" placeholder="1962 ・ 昭和37 ・ 1962-4-3" />
+      <div class="dconv" id="conv-birth"></div>
+    </div>
+    <div class="field">
+      <label>没年月日（西暦・和暦どちらでも可）</label>
+      <input data-date="death" value="${escapeHtml(p.death)}" placeholder="存命なら空欄" />
+      <div class="dconv" id="conv-death"></div>
     </div>
     <div class="field"><label>本籍地</label><input data-k="honseki" value="${escapeHtml(p.honseki)}" /></div>
     <div class="field"><label>職業・屋号</label><input data-k="occupation" value="${escapeHtml(p.occupation)}" placeholder="農業・「東家」など" /></div>
@@ -223,7 +292,8 @@ function renderPanel(){
     <div class="sec">出典</div>
     <div class="field"><input data-k="source" value="${escapeHtml(p.source)}" placeholder="〇〇家 改製原戸籍 / 祖母の話 など" /></div>
 
-    <div class="foot">データは自動的にこの端末に保存されます。バックアップは上部の「保存」でファイルに書き出せます。</div>
+    <button class="tbtn primary saveentry" id="btnSaveEntry">保存</button>
+    <div class="foot">入力は自動保存されます。「保存」を押すと確実に保存できます。ファイルへのバックアップは上部の「保存」から。</div>
   `;
   bindPanel(p);
 }
@@ -256,6 +326,24 @@ function bindPanel(p){
   pb.onclick = ()=>pi.click();
   pi.onchange = ()=>{ const f=pi.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ p.photo=r.result; renderPanel(); save(); }; r.readAsDataURL(f); };
   const del = document.getElementById("btnPhotoDel"); if(del) del.onclick=()=>{ p.photo=""; renderPanel(); save(); };
+  // dates: 西暦/和暦 どちらでも入力可、もう一方を自動算出
+  ["birth","death"].forEach(key=>{
+    const inp = document.querySelector('#panel [data-date="'+key+'"]');
+    const conv = document.getElementById("conv-"+key);
+    if(!inp || !conv) return;
+    const upd = ()=>{ conv.innerHTML = datePreview(inp.value); };
+    inp.oninput = upd;
+    inp.onchange = ()=>{ const n = normalizeDate(inp.value); inp.value = n; p[key] = n; upd(); renderTree(); save(); };
+    upd();
+  });
+  // 明示的な保存ボタン
+  const sb = document.getElementById("btnSaveEntry");
+  if(sb) sb.onclick = function(){
+    ["birth","death"].forEach(key=>{ const inp=document.querySelector('#panel [data-date="'+key+'"]'); if(inp){ const n=normalizeDate(inp.value); inp.value=n; p[key]=n; } });
+    renderTree(); save();
+    const t = sb.textContent; sb.textContent = "保存しました ✓";
+    setTimeout(()=>{ if(document.body.contains(sb)) sb.textContent = t; }, 1200);
+  };
 }
 
 function bindEmpty(){
