@@ -142,7 +142,7 @@ const uid = () => "p" + (uidc++) + "_" + Math.floor(Math.random()*1e6).toString(
 
 function newPerson(over){
   return Object.assign({
-    id: uid(), lastName:"", firstName:"", maidenName:"", gender:"unknown",
+    id: uid(), lastName:"", firstName:"", maidenName:"", gender:"male",
     birth:"", death:"", honseki:"", occupation:"",
     fatherId:"", motherId:"", spouseId:"",
     events:[], episode:"", source:"", photo:""
@@ -153,8 +153,11 @@ const fullName = p => ((p.lastName||"")+" "+(p.firstName||"")).trim() || "（無
 
 /* ---------- persistence ---------- */
 function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
+function migrate(){
+  (state.people||[]).forEach(p=>{ if(p.gender!=="male" && p.gender!=="female") p.gender="male"; });
+}
 function load(){
-  try{ const s = localStorage.getItem(LS_KEY); if(s){ state = JSON.parse(s); return true; } }catch(e){}
+  try{ const s = localStorage.getItem(LS_KEY); if(s){ state = JSON.parse(s); migrate(); return true; } }catch(e){}
   return false;
 }
 
@@ -267,7 +270,6 @@ function renderPanel(){
       <div class="field"><label>性別</label><select data-k="gender">
         <option value="male" ${p.gender==="male"?"selected":""}>男</option>
         <option value="female" ${p.gender==="female"?"selected":""}>女</option>
-        <option value="unknown" ${p.gender==="unknown"?"selected":""}>不明</option>
       </select></div>
     </div>
     <div class="field">
@@ -495,7 +497,7 @@ document.getElementById("fileInput").onchange = function(){
   const f=this.files[0]; if(!f) return; const r=new FileReader();
   r.onload=()=>{ try{ const d=JSON.parse(r.result);
     if(!d.people) throw 0;
-    state=d; selectedId=state.people[0]?state.people[0].id:null;
+    state=d; migrate(); selectedId=state.people[0]?state.people[0].id:null;
     document.getElementById("title").value=state.title||"わが家の家系図";
     renderAll(); save();
   }catch(e){ alert("読み込めませんでした。JSONファイルを確認してください。"); } };
