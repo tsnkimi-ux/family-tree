@@ -428,20 +428,27 @@ function renderTree(){
   }
   roots.forEach(r=>place(r.id));
 
-  // pixel positions
+  // pixel positions（左端がはみ出さないよう正規化）
   const SLOT=150, ROW=118, BW=124, BH=52, MX=40, MY=34;
-  const pos = new Map(); let maxSlot=0, maxGen=0;
+  const slotOf = new Map(), genOf = new Map();
+  let minSlot=Infinity, maxSlot=-Infinity, maxGen=0;
   nodes.forEach(n=>{
     const g=gen.get(n.id); maxGen=Math.max(maxGen,g);
     const center=nx.get(n.id);
     n.members.forEach((m,i)=>{
       const slot = n.members.length===2 ? center + (i===0?-0.5:0.5) : center;
-      maxSlot=Math.max(maxSlot,slot);
-      pos.set(m,{x:MX+slot*SLOT, y:MY+g*ROW});
+      slotOf.set(m,slot); genOf.set(m,g);
+      minSlot=Math.min(minSlot,slot); maxSlot=Math.max(maxSlot,slot);
     });
   });
-  const W = MX*2 + (maxSlot)*SLOT + BW;
-  const H = MY*2 + maxGen*ROW + BH;
+  if(!isFinite(minSlot)){ minSlot=0; maxSlot=0; }
+  const offX = MX + BW/2 - minSlot*SLOT;
+  const X = slot => slot*SLOT + offX;   // スロット→ボックス中心x
+  const Y = g => MY + g*ROW;            // 世代→ボックス上端y
+  const pos = new Map();
+  slotOf.forEach((slot,m)=>{ pos.set(m,{x:X(slot), y:Y(genOf.get(m))}); });
+  const W = X(maxSlot) + BW/2 + MX;
+  const H = Y(maxGen) + BH + MY;
 
   // draw
   let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
@@ -452,12 +459,11 @@ function renderTree(){
       const y=a.y+BH/2;
       s += `<line x1="${a.x+BW/2}" y1="${y}" x2="${b.x-BW/2}" y2="${y}" stroke="var(--tree-line)" stroke-width="1.5"/>`;
     }
-    // link to child nodes
-    const px = MX + nx.get(n.id)*SLOT + BW/2;   // node center x
-    const py = MY + gen.get(n.id)*ROW + BH;      // node bottom y
+    const px = X(nx.get(n.id));          // 親（夫婦）の中心x
+    const py = Y(gen.get(n.id)) + BH;    // 親の下端y
     childNodes.get(n.id).forEach(cid=>{
-      const c=byNode.get(cid); const ccx = MX + nx.get(cid)*SLOT + BW/2;
-      const cty = MY + gen.get(cid)*ROW;
+      const ccx = X(nx.get(cid));        // 子の中心x
+      const cty = Y(gen.get(cid));
       const midY = py + (ROW-BH)/2;
       s += `<path d="M ${px} ${py} V ${midY} H ${ccx} V ${cty}" stroke="var(--tree-line)" stroke-width="1.5" fill="none"/>`;
     });
