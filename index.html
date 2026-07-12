@@ -35,6 +35,7 @@
   .dconv{font-size:11px;color:var(--muted);margin-top:3px;min-height:14px;line-height:1.45}
   .dconv .warn{color:var(--female-b)}
   .dconv .hint{color:var(--faint)}
+  .agebox{font-size:12px;color:var(--accent);margin-top:3px;min-height:14px}
   .saveentry{width:100%;justify-content:center;margin-top:10px;padding:8px}
   /* toolbar */
   header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--surface);border-top:3px solid var(--accent);border-bottom:1px solid var(--line);flex:none;flex-wrap:wrap}
@@ -218,6 +219,16 @@ function normalizeDate(raw){
   if(wa) return wa.era + (wa.y===1?"元":wa.y) + "年（" + info.y + "）" + md;
   return info.y + "年" + md;
 }
+function computeAge(birth, death){
+  const b = parseDate(birth), d = parseDate(death);
+  if(!b || !d) return null;
+  let a = d.y - b.y;
+  if(b.m!=null && d.m!=null){
+    if(d.m < b.m || (d.m===b.m && b.d!=null && d.d!=null && d.d < b.d)) a -= 1;
+  }
+  if(a<0 || a>150) return null;
+  return a;
+}
 function datePreview(raw){
   if(!raw || !raw.trim()) return '<span class="hint">例）19620403 ・ 1962-4-3 ・ 昭和37</span>';
   const info = parseDate(raw);
@@ -281,6 +292,7 @@ function renderPanel(){
       <label>没年月日（存命なら空欄）</label>
       <input data-date="death" value="${escapeHtml(p.death)}" inputmode="text" placeholder="19700302 と入力" />
       <div class="dconv" id="conv-death"></div>
+      <div class="agebox" id="agebox"></div>
     </div>
     <div class="field"><label>本籍地</label><input data-k="honseki" value="${escapeHtml(p.honseki)}" /></div>
     <div class="field"><label>職業・屋号</label><input data-k="occupation" value="${escapeHtml(p.occupation)}" placeholder="農業・「東家」など" /></div>
@@ -337,11 +349,17 @@ function bindPanel(p){
   pi.onchange = ()=>{ const f=pi.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ p.photo=r.result; renderPanel(); save(); }; r.readAsDataURL(f); };
   const del = document.getElementById("btnPhotoDel"); if(del) del.onclick=()=>{ p.photo=""; renderPanel(); save(); };
   // dates: 西暦/和暦 どちらでも入力可、もう一方を自動算出
+  const updateAge = ()=>{
+    const ageEl = document.getElementById("agebox"); if(!ageEl) return;
+    const bi = document.querySelector('#panel [data-date="birth"]'), di = document.querySelector('#panel [data-date="death"]');
+    const a = computeAge(bi?bi.value:"", di?di.value:"");
+    ageEl.textContent = a!=null ? "満"+a+"歳で亡くなりました" : "";
+  };
   ["birth","death"].forEach(key=>{
     const inp = document.querySelector('#panel [data-date="'+key+'"]');
     const conv = document.getElementById("conv-"+key);
     if(!inp || !conv) return;
-    const upd = ()=>{ conv.innerHTML = datePreview(inp.value); };
+    const upd = ()=>{ conv.innerHTML = datePreview(inp.value); updateAge(); };
     inp.oninput = upd;
     inp.onchange = ()=>{ const n = normalizeDate(inp.value); inp.value = n; p[key] = n; upd(); renderTree(); save(); };
     upd();
@@ -476,7 +494,9 @@ function renderTree(){
     else if(p.gender==="female"){ fill="var(--female)"; bd="var(--female-b)"; tc="var(--female-t)"; }
     const sel = p.id===selectedId;
     const sw = sel?2.5:1.2; const stroke = sel?"var(--self-b)":bd;
-    const years = ((p.birth?yr(p.birth):"")+"–"+(p.death?yr(p.death):"")).replace(/^–$/,"");
+    let years = ((p.birth?yr(p.birth):"")+"–"+(p.death?yr(p.death):"")).replace(/^–$/,"");
+    const _age = computeAge(p.birth, p.death);
+    if(_age!=null) years += "（" + _age + "）";
     s += `<g class="node" data-id="${p.id}">
       <rect x="${pt.x-BW/2}" y="${pt.y}" width="${BW}" height="${BH}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
       <text x="${pt.x}" y="${pt.y+22}" text-anchor="middle" font-size="13" fill="${tc}">${escapeHtml(clip(fullName(p),9))}</text>
